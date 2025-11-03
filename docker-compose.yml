@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # NextGentra Service API
+  nextgentra-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nextgentra-service
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://nextgentra:nextgentra123@postgres:5432/nextgentra_db
+      - JWT_SECRET=your-super-secret-jwt-key-here
+      - JWT_EXPIRES_IN=7d
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - nextgentra-network
+    restart: unless-stopped
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: nextgentra-postgres
+    environment:
+      POSTGRES_DB: nextgentra_db
+      POSTGRES_USER: nextgentra
+      POSTGRES_PASSWORD: nextgentra123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - nextgentra-network
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: nextgentra-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - nextgentra-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Adminer (Database Management)
+  adminer:
+    image: adminer:latest
+    container_name: nextgentra-adminer
+    ports:
+      - "8080:8080"
+    networks:
+      - nextgentra-network
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  nextgentra-network:
+    driver: bridge
